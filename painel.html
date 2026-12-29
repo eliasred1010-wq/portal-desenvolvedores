@@ -582,7 +582,7 @@ body.teste .cab{top:0}
    o que protege os dados é o login do coordenador e as regras do banco.
    Tudo o que este painel guarda no navegador usa chaves com o prefixo rtm_painel_.
    ============================================================================ */
-const VERSAO='2.7.0';
+const VERSAO='2.7.1';
 const SUPA={url:'https://xsdxhyibiopwvdxmcwof.supabase.co',chave:'sb_publishable_wJcFDCJyJZq47Kazk9SEcQ_ZfdokONf'};
 const K_SESSAO='rtm_painel_sessao',K_EMAIL='rtm_painel_email';
 /* Portal de teste: o mesmo painel aberto com "?teste" no endereço. Lê e grava na pasta "rtm_teste"
@@ -1034,7 +1034,8 @@ function fichaDe(c){
   return {grupos,whatsConsultor:whatsDe(c.telVend)};
 }
 /* ---------------- Bases de atendimento ---------------- */
-const BAS={lista:[],estado:'',erro:'',nova:null,lendo:false,salvando:false};
+/* mes e nome: o que está escolhido nos campos, guardado para a tela não voltar ao mês atual ao se redesenhar */
+const BAS={mes:'',nome:'',lista:[],estado:'',erro:'',nova:null,lendo:false,salvando:false};
 function carregaBases(){
   return rpc('bases').then(j=>{BAS.lista=j.bases||[];BAS.estado='ok'}).catch(e=>{if(e.semSessao)throw e;BAS.estado='erro';BAS.erro=e.message});
 }
@@ -1048,8 +1049,8 @@ function mBases(){
   return cab('Bases de atendimento',geral?'As bases de todas as categorias':'A base de clientes de '+esc(nomeCat())+' para planejar o mês',
       '<button class="bt" id="bmodelo">Baixar modelo da base</button>')+'<div class="corpo">'+aviso+
     (geral?'':'<div class="cartao"><div class="tt"><h2>Importar a base do mês</h2><span>Excel ou CSV no formato do modelo</span></div><div class="cc">'+
-      '<div class="ajustes"><label>Mês de referência<input type="month" id="bmes" value="'+esc((n&&n.mes)||mesPadrao())+'"></label>'+
-      '<label style="flex:1;min-width:260px">Nome da base<input id="bnome" maxlength="120" style="width:100%" value="'+esc((n&&n.nome)||'')+'" placeholder="ex.: Base '+esc(nomeCat())+' dezembro"></label>'+
+      '<div class="ajustes"><label>Mês de referência<input type="month" id="bmes" value="'+esc((n&&n.mes)||BAS.mes||mesPadrao())+'"></label>'+
+      '<label style="flex:1;min-width:260px">Nome da base<input id="bnome" maxlength="120" style="width:100%" value="'+esc((n&&n.nome)||BAS.nome||'')+'" placeholder="ex.: Base '+esc(nomeCat())+' dezembro"></label>'+
       '<label>Arquivo<input type="file" id="barq" accept=".xlsx,.xls,.csv"></label></div>'+
       (BAS.lendo?'<div class="carregando" style="margin-top:12px">Lendo o arquivo</div>':'')+
       (r?'<div class="bres">'+
@@ -1079,18 +1080,19 @@ liga.bases=()=>{
   if($('bmodelo'))$('bmodelo').onclick=baixaModelo;
   if($('barq'))$('barq').onchange=async e=>{const f=e.target.files[0];if(!f)return;
     BAS.lendo=true;pintaMain();
-    try{const l=await leBase(f);BAS.nova={linhas:l,resumo:resumoBase(l),arquivo:f.name,mes:$('bmes')?$('bmes').value:mesPadrao(),nome:($('bnome')&&$('bnome').value)||f.name.replace(/\.[^.]+$/,'')}}
+    try{const l=await leBase(f);BAS.nova={linhas:l,resumo:resumoBase(l),arquivo:f.name,mes:BAS.mes||mesPadrao(),nome:BAS.nome||f.name.replace(/\.[^.]+$/,'')}}
     catch(er){toast('Não consegui ler: '+er.message);BAS.nova=null}
     BAS.lendo=false;pintaMain()};
-  if($('bmes'))$('bmes').onchange=()=>{if(BAS.nova)BAS.nova.mes=$('bmes').value};
-  if($('bnome'))$('bnome').oninput=()=>{if(BAS.nova)BAS.nova.nome=$('bnome').value};
+  if($('bmes'))$('bmes').oninput=$('bmes').onchange=()=>{const m=$('bmes').value;BAS.mes=m;if(BAS.nova)BAS.nova.mes=m;
+    if($('bsalva')&&!BAS.salvando)$('bsalva').textContent=m?'Salvar base de '+mesBR(m):'Escolha o mês da base'};
+  if($('bnome'))$('bnome').oninput=()=>{BAS.nome=$('bnome').value;if(BAS.nova)BAS.nova.nome=$('bnome').value};
   if($('bdescarta'))$('bdescarta').onclick=()=>{BAS.nova=null;pintaMain()};
   if($('bsalva'))$('bsalva').onclick=async()=>{const n=BAS.nova;if(!n||!/^\d{4}-\d{2}$/.test(n.mes))return toast('Escolha o mês da base');
     BAS.salvando=true;pintaMain();
     try{const linhas=n.linhas.map(c=>Object.assign({},c));
       const j=await rpc('base_salvar',{p_base:{mes:n.mes,nome:n.nome||('Base '+mesBR(n.mes)),arquivo:n.arquivo,linhas,
         resumo:{comApp:n.resumo.comApp,semApp:n.resumo.semApp,semCoord:n.resumo.semCoord.length,cidades:n.resumo.cidades.slice(0,10)}}});
-      BAS.nova=null;await carregaBases();toast('Base salva: '+fmt(j.total)+' clientes');}
+      BAS.nova=null;BAS.mes='';BAS.nome='';await carregaBases();toast('Base de '+mesBR(n.mes)+' salva: '+fmt(j.total)+' clientes');}
     catch(e){if(e.semSessao)return sessaoCaiu();toast('Não consegui salvar: '+e.message)}
     BAS.salvando=false;pintaMain()};
   document.querySelectorAll('[data-bplan]').forEach(b=>b.onclick=()=>{PLA.base=+b.dataset.bplan;PLA.rota=null;ir('atend')});
