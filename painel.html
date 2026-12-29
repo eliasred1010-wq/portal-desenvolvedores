@@ -582,7 +582,7 @@ body.teste .cab{top:0}
    o que protege os dados é o login do coordenador e as regras do banco.
    Tudo o que este painel guarda no navegador usa chaves com o prefixo rtm_painel_.
    ============================================================================ */
-const VERSAO='2.7.1';
+const VERSAO='2.8.0';
 const SUPA={url:'https://xsdxhyibiopwvdxmcwof.supabase.co',chave:'sb_publishable_wJcFDCJyJZq47Kazk9SEcQ_ZfdokONf'};
 const K_SESSAO='rtm_painel_sessao',K_EMAIL='rtm_painel_email';
 /* Portal de teste: o mesmo painel aberto com "?teste" no endereço. Lê e grava na pasta "rtm_teste"
@@ -1100,7 +1100,7 @@ liga.bases=()=>{
 /* ---------------- Planejar atendimento ---------------- */
 const FERIADOS=['2026-12-25','2027-01-01','2027-02-08','2027-02-09','2027-03-26','2027-04-21','2027-05-01','2027-05-27','2027-09-07','2027-10-12','2027-11-02','2027-11-15','2027-11-20','2027-12-25'];
 const PLA={base:null,linhas:null,lendo:false,devs:null,porDia:20,inicio:'',retorno:true,feriados:FERIADOS.join(', '),rota:null,dia:1,dev:null,
-  nome:'',form:'',prazo:'',publicando:false};
+  nome:'',form:'',prazo:'',publicando:false,trocar:true,leuRotas:false};
 function diasUteis(inicio,quantos,fer){
   const out=[],d=new Date(inicio+'T12:00:00Z');let guarda=0;
   while(out.length<quantos&&guarda++<800){const w=d.getUTCDay(),iso=d.toISOString().slice(0,10);if(w>=1&&w<=5&&fer.indexOf(iso)<0)out.push(iso);d.setUTCDate(d.getUTCDate()+1)}
@@ -1168,6 +1168,10 @@ async function abreBasePlano(id){
   catch(e){if(e.semSessao)return sessaoCaiu();toast(e.message)}
   PLA.lendo=false;pintaMainSe('atend');
 }
+/* as rotas desta mesma base que já estão no app: publicar de novo troca por elas, para não ficar em dobro */
+const escopoPlano=()=>nomeCat()+' · base '+mesBR(PLA.mes);
+const rotasNoApp=l=>l.filter(x=>x.status==='ativa'&&x.escopo===escopoPlano());
+const dhBR=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const brD=iso=>iso?iso.slice(8,10)+'/'+iso.slice(5,7):'';
 function mPlanejar(){
   if(CAT==='todas')return cab('Planejar atendimento','Visão geral')+'<div class="corpo"><div class="vazio">Escolha uma categoria no topo para planejar.</div></div>';
@@ -1207,6 +1211,8 @@ function mPlanejar(){
         dd.clientes.map((c,i)=>'<li><span class="n">'+(i+1)+'</span><span><b>'+esc(c.nome)+'</b><small>'+esc(c.bairro||'')+' · cód. '+esc(c.cod)+'</small></span><span class="selo '+(c.app?'b':'r')+'">'+(c.app?'com app':'sem app')+'</span></li>').join('')+
       '</ol></div><p class="sub2">Dia '+di+': '+dd.clientes.length+' clientes, '+fmt1(dd.km)+' km em linha reta (pelas ruas costuma ser uns 30% a mais).</p></div></div>';
     const forms=(FMD.lista||[]);
+    if(!PLA.leuRotas){PLA.leuRotas=true;rpc('pesquisas').then(j=>{PQD.lista=j.pesquisas||[];pintaMainSe('atend')}).catch(e=>{if(e.semSessao)sessaoCaiu()})}
+    const jaNoApp=rotasNoApp(PQD.lista);
     if(!PLA.form)PLA.form=(forms[0]||{}).id||'_b2b';
     const ult=r.datas[(r.retorno?2:1)*r.maxD-1]||'';if(!PLA.prazo||PLA.prazo<ult)PLA.prazo=ult;
     h+='<div class="cartao"><div class="tt"><h2>3. Publicar para o app</h2><span>vira a frente principal de '+esc(nomeCat())+' no app de cada desenvolvedor</span></div><div class="cc"><div class="ajustes">'+
@@ -1215,6 +1221,9 @@ function mPlanejar(){
         '<option value="_b2b"'+(PLA.form==='_b2b'?' selected':'')+'>Modelo de atendimento B2B</option></select></label>'+
       '<label>Prazo<input type="date" id="pprazo" value="'+esc(PLA.prazo)+'"></label></div>'+
       '<p class="sub2">No app, a "rota" de cada cliente é o dia da visita e o número antes do bairro é a ordem. Cada cliente leva a ficha completa da base e o WhatsApp do vendedor.</p>'+
+      (jaNoApp.length?'<div class="aviso" style="margin-bottom:12px"><label style="display:flex;gap:9px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="ptroca" style="margin-top:3px"'+(PLA.trocar?' checked':'')+'><span><b>Substituir a rota que já está no app</b><br>'+
+        jaNoApp.map(x=>esc(x.nome)+', publicada em '+dhBR(x.criadaEm)+', '+fmt(+x.respostas||0)+' respondidos').join('<br>')+
+        '<br>Marcado: ela sai do app e as respostas ficam guardadas. Desmarcado: a equipe vê as duas.</span></label></div>':'')+
       '<button class="bt verm" id="ppub"'+(PLA.publicando?' disabled':'')+'>'+(PLA.publicando?'Publicando…':'Publicar a rota')+'</button></div></div>';
   }
   return h+'</div>';
@@ -1251,7 +1260,9 @@ async function publicaPlano(){
   const r=PLA.rota;if(!r)return;
   const nome=($('pnome').value||'').trim();if(nome.length<3)return toast('Dê um nome à missão');
   const total=r.porDev.reduce((a,d)=>a+d.dias.reduce((s,x)=>s+x.clientes.length,0),0);
-  if(!confirm('Publicar "'+nome+'" para o app?\n\n'+total+' clientes, '+r.porDev.map(d=>d.nome).join(' e ')+'.\nVira a frente principal de '+nomeCat()+' no app na próxima sincronização.\n\nIsto vai para a produção na hora.'))return;
+  let velhas=[];
+  try{PQD.lista=(await rpc('pesquisas')).pesquisas||[];velhas=PLA.trocar?rotasNoApp(PQD.lista):[]}catch(e){if(e.semSessao)return sessaoCaiu();return toast('Não consegui publicar: '+e.message)}
+  if(!confirm('Publicar "'+nome+'" para o app?\n\n'+total+' clientes, '+r.porDev.map(d=>d.nome).join(' e ')+'.\nVira a frente principal de '+nomeCat()+' no app na próxima sincronização.'+(velhas.length?'\n\nSai do app: '+velhas.map(x=>x.nome+' ('+dhBR(x.criadaEm)+')').join(', ')+'. As respostas ficam guardadas.':'')+'\n\nIsto vai para a produção na hora.'))return;
   PLA.publicando=true;pintaMain();
   try{
     let form=PLA.form,perg=null;
@@ -1264,12 +1275,13 @@ async function publicaPlano(){
       rota:'Dia '+(i+1)+' · '+brD(r.datas[i])+(r.retorno?' e '+brD(r.datas[r.maxD+i]):''),
       bairro:String(s+1).padStart(2,'0')+' · '+(c.bairro||''),cidade:c.cidade,seg:c.temApp?(c.app?'Com app, sem compra':'Sem app: cadastrar'):'',
       consultor:c.vendedor,sv:c.sv,gc:c.gc,dev:d.login,dados:fichaDe(c)}))));
-    const j=await rpc('pesquisa_publicar',{p_pesquisa:{nome,escopo:nomeCat()+' · base '+mesBR(PLA.mes),formulario:form,perguntas:perg,manter:true,clientes}});
+    const j=await rpc('pesquisa_publicar',{p_pesquisa:{nome,escopo:escopoPlano(),formulario:form,perguntas:perg,manter:true,clientes}});
+    for(const x of velhas)await rpc('pesquisa_ajustar',{p_id:x.id,p_mudanca:{status:'encerrada'}});
     /* a missão nova vira o foco da categoria */
     const fr=(await rpc('frentes')).frentes||[];
     const lista=[{id:j.id,inicio:r.datas[0],prazo:$('pprazo').value||PLA.prazo,ordem:1}].concat(fr.filter(f=>f.id!==j.id).map((f,i)=>({id:f.id,inicio:f.inicio,prazo:f.prazo,ordem:i+2})));
     await rpc('frentes_salvar',{p_frentes:lista});
-    PLA.rota=null;FRD.estado='';await Promise.all([carregaPesquisa(true),carregaFrentes()]);
+    PLA.rota=null;PLA.trocar=true;PLA.leuRotas=false;FRD.estado='';await Promise.all([carregaPesquisa(true),carregaFrentes()]);
     toast('Publicado: '+fmt(j.clientes)+' clientes. Os desenvolvedores recebem ao sincronizar.');
   }catch(e){if(e.semSessao)return sessaoCaiu();toast('Não consegui publicar: '+e.message)}
   PLA.publicando=false;pintaMain();
@@ -1291,6 +1303,7 @@ liga.atend=()=>{
     if($('pform'))PLA.form=$('pform').value;if($('pprazo'))PLA.prazo=$('pprazo').value};
   ['ppordia','pini','pret','pfer'].forEach(id=>{if($(id))$(id).onchange=()=>{lePar();PLA.rota=null;pintaMain()}});
   ['pnome','pform','pprazo'].forEach(id=>{if($(id))$(id).onchange=lePar});
+  if($('ptroca'))$('ptroca').onchange=()=>{PLA.trocar=$('ptroca').checked};
   if($('pbase'))$('pbase').onchange=()=>{PLA.base=+$('pbase').value;PLA.linhas=null;PLA.rota=null;PLA.nome='';pintaMain()};
   document.querySelectorAll('[data-pdev]').forEach(c=>c.onchange=()=>{PLA.devs=[...document.querySelectorAll('[data-pdev]:checked')].map(x=>x.dataset.pdev);PLA.rota=null;pintaMain()});
   if($('pgera'))$('pgera').onclick=()=>{lePar();
@@ -1569,7 +1582,7 @@ function frLista(){
     total:emUso?(+emUso.clientes||0):0,un:'pontos do roteiro',unFeito:'visitas',quem:ativos.map(d=>d.nome),semTotal:'Sem roteiro publicado'}];
   PQD.lista.filter(p=>p.status==='ativa').forEach(p=>{
     const meus=PQD.p&&PQD.p.id===p.id?[...new Set(PQD.cli.map(c=>c.dev).filter(Boolean))].map(pqNomeDev):[];
-    l.push({id:p.id,tipo:'pesq',nome:p.nome,publico:'Cliente BAND',abre:'pesquisa',abreTxt:'Ver respostas',
+    l.push({id:p.id,tipo:'pesq',criadaEm:p.criadaEm,nome:p.nome,publico:'Cliente BAND',abre:'pesquisa',abreTxt:'Ver respostas',
       total:+p.clientes||0,feitos:+p.respostas||0,un:'clientes',unFeito:'respondidos',quem:meus,semTotal:'Sem clientes'})});
   l.forEach((f,i)=>{const c=FRD.cfg[f.id]||{};f.inicio=c.inicio||'';f.prazo=c.prazo||'';f.ordem=c.ordem!=null?+c.ordem:1000+i});
   /* na prospecção contam as visitas registradas dentro do período da frente */
@@ -1604,13 +1617,15 @@ function mFrentes(){
         '<div class="acoes">'+(i>0?'<button class="bt peq escuro" data-frfoco="'+esc(f.id)+'">Tornar foco</button>':'')+
           '<button class="bt peq" data-frsobe="'+esc(f.id)+'"'+(i===0?' disabled':'')+' aria-label="Subir na ordem" title="Subir na ordem">▲</button>'+
           '<button class="bt peq" data-frdesce="'+esc(f.id)+'"'+(i===l.length-1?' disabled':'')+' aria-label="Descer na ordem" title="Descer na ordem">▼</button>'+
-          '<button class="bt peq" data-frabre="'+f.abre+'">'+f.abreTxt+'</button></div></div>'+
+          '<button class="bt peq" data-frabre="'+f.abre+'">'+f.abreTxt+'</button>'+
+          (f.tipo==='pesq'?'<button class="bt peq" data-frenc="'+esc(f.id)+'">Encerrar</button>':'')+'</div></div>'+
       '<div class="cc"><div class="ajustes">'+
         '<label>Começa em<input type="date" data-frini="'+esc(f.id)+'" value="'+esc(f.inicio)+'"></label>'+
         '<label>Prazo final<input type="date" data-frfim="'+esc(f.id)+'" value="'+esc(f.prazo)+'"></label>'+
         '<span class="selo '+pz[1]+'" style="margin-bottom:6px">'+pz[0]+'</span></div>'+
         '<div class="frbar"><i style="width:'+pct+'%"></i></div>'+
         '<div class="frnum">'+(f.total?'<b>'+fmt(f.feitos)+'</b> '+f.unFeito+' de '+fmt(f.total)+' '+f.un+' · '+pct+'%':f.semTotal)+'</div>'+
+        (f.criadaEm?'<div class="frquem">Publicada em '+dhBR(f.criadaEm)+'</div>':'')+
         (f.quem.length?'<div class="frquem">Quem faz: '+esc(f.quem.join(', '))+'</div>':'')+
       '</div></div>';
   }).join('');
@@ -1655,6 +1670,12 @@ liga.frentes=()=>{
   m.querySelectorAll('[data-frsobe]').forEach(b=>b.onclick=()=>move(b.dataset.frsobe,acha(b.dataset.frsobe)-1));
   m.querySelectorAll('[data-frdesce]').forEach(b=>b.onclick=()=>move(b.dataset.frdesce,acha(b.dataset.frdesce)+1));
   m.querySelectorAll('[data-frabre]').forEach(b=>b.onclick=e=>{e.preventDefault();if(b.dataset.frabre==='pesquisa'&&b.tagName==='A')FPQ.aba='camp';ir(b.dataset.frabre)});
+  m.querySelectorAll('[data-frenc]').forEach(b=>b.onclick=async()=>{const f=frLista().find(x=>x.id===b.dataset.frenc);if(!f)return;
+    if(!confirm('Encerrar a missão "'+f.nome+'"'+(f.criadaEm?', publicada em '+dhBR(f.criadaEm):'')+'?\n\nEla sai do app dos desenvolvedores na próxima sincronização. As respostas ('+fmt(f.feitos)+') ficam guardadas.'))return;
+    b.disabled=true;
+    try{await rpc('pesquisa_ajustar',{p_id:f.id,p_mudanca:{status:'encerrada'}});PQD.sel=null;await carregaPesquisa(true);await carregaFrentes();toast('Missão encerrada')}
+    catch(e){if(e.semSessao)return sessaoCaiu();toast('Não consegui encerrar: '+e.message)}
+    pintaMainSe('frentes')});
   if($('frnova'))$('frnova').onclick=()=>{FRD.nova=true;NB.inicio=pqHoje();NB.prazo='';NB.foco=false;pintaMain();
     const c=$('frnovacartao');if(c&&c.scrollIntoView)c.scrollIntoView({block:'start'})};
   nbLiga();
@@ -3138,7 +3159,7 @@ function mPesquisa(){
   return cab('Pesquisa',p?esc(p.nome)+' · '+fmt(PQD.cli.length)+' clientes'+(p.status==='encerrada'?' · encerrada':''):'Perguntas de negócio para quem já é cliente BAND')+
     '<div class="filtros"><div class="abas" role="tablist">'+abas.map(a=>'<button role="tab" data-aba="'+a[0]+'" aria-selected="'+(FPQ.aba===a[0])+'"'+(!p&&a[0]!=='camp'?' disabled':'')+'>'+a[1]+'</button>').join('')+'</div>'+
       /* com mais de uma pesquisa (ativa ou encerrada), a escolha de qual ver fica aqui em cima */
-      (PQD.lista.length>1&&p?'<label style="margin-left:auto">Pesquisa na tela<select id="pqqual">'+PQD.lista.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===p.id?' selected':'')+'>'+esc(x.nome)+(x.status==='ativa'?' · ativa':' · encerrada')+'</option>').join('')+'</select></label>':'')+'</div>'+
+      (PQD.lista.length>1&&p?'<label style="margin-left:auto">Pesquisa na tela<select id="pqqual">'+PQD.lista.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===p.id?' selected':'')+'>'+esc(x.nome)+' · '+dhBR(x.criadaEm)+(x.status==='ativa'?' · ativa':' · encerrada')+'</option>').join('')+'</select></label>':'')+'</div>'+
     (filtros?'<div class="filtros">'+filtros+'</div>':'')+
     '<div class="corpo">'+
     (p&&p.status==='encerrada'?'<div class="aviso" style="display:flex;gap:12px;align-items:center"><span style="flex:1">Você está vendo uma pesquisa <b>encerrada</b>. Ela não aparece mais no app dos desenvolvedores.</span>'+
