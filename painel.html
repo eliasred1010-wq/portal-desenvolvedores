@@ -126,6 +126,7 @@ main{overflow-y:auto;min-width:0}
 .tab small{color:var(--ink2);display:block}
 .rolagem{overflow:auto;max-height:calc(100vh - 330px)}
 .selo{display:inline-block;border-radius:20px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.selo.adm{background:#EFE7FD;color:#5B21B6}
 .selo.v{background:var(--verde-bg);color:var(--verde)} .selo.a{background:var(--amb-bg);color:var(--amb)}
 .selo.r{background:var(--verm-bg);color:var(--verm-esc)} .selo.c{background:#EEF0F3;color:var(--ink2)} .selo.b{background:var(--azul-bg);color:var(--azul)}
 
@@ -186,6 +187,13 @@ main{overflow-y:auto;min-width:0}
 .ebts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
 .eform{padding:18px 20px;display:flex;flex-direction:column;gap:12px}
 .eform label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:var(--ink2)}
+.eform .plista{border:1px solid var(--linha);border-radius:9px;max-height:250px;overflow:auto}
+.eform .plista.off{opacity:.45}
+.eform .plista label{flex-direction:row;align-items:center;gap:10px;padding:9px 12px;font-size:14px;font-weight:400;color:var(--ink);cursor:pointer;border-top:1px solid var(--linha)}
+.eform .plista label:first-child{border-top:0}
+.eform .plista label:has(input:checked){background:var(--azul-bg)}
+.eform .plista .pn{flex:1;min-width:0;overflow-wrap:anywhere} .eform .plista .pn small{display:block;font-size:12px;color:var(--ink2)}
+.flags{display:inline-flex;gap:5px;flex-wrap:wrap;vertical-align:middle}
 .eform label.eop{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink);font-weight:600}
 .eform input[type=text],.eform input[type=email],.eform input:not([type]),.eform select{border:1px solid var(--linha);border-radius:9px;padding:8px 10px;font:inherit;font-size:14px;color:var(--ink);font-weight:400}
 .egrade{display:flex;flex-direction:column;gap:12px;padding-left:24px}
@@ -574,7 +582,7 @@ body.teste .cab{top:0}
    o que protege os dados é o login do coordenador e as regras do banco.
    Tudo o que este painel guarda no navegador usa chaves com o prefixo rtm_painel_.
    ============================================================================ */
-const VERSAO='2.6.0';
+const VERSAO='2.7.0';
 const SUPA={url:'https://xsdxhyibiopwvdxmcwof.supabase.co',chave:'sb_publishable_wJcFDCJyJZq47Kazk9SEcQ_ZfdokONf'};
 const K_SESSAO='rtm_painel_sessao',K_EMAIL='rtm_painel_email';
 /* Portal de teste: o mesmo painel aberto com "?teste" no endereço. Lê e grava na pasta "rtm_teste"
@@ -1338,7 +1346,7 @@ function cartaoAdmins(){
     (a&&a.podeMudar?'<div class="acoes"><button class="bt peq verm" id="admadd">Adicionar administrador</button></div>':'')+'</div>'+
     (a?'<table class="tab"><thead><tr><th>Nome</th><th>E-mail de acesso</th><th></th></tr></thead><tbody>'+a.admins.map(p=>
       '<tr><td><b>'+esc(p.nome)+'</b>'+(p.cargo?'<small>'+esc(p.cargo)+'</small>':'')+'</td><td>'+esc(p.email)+(p.entrou?'':'<small>ainda não entrou</small>')+'</td><td class="num"><div class="ebts">'+
-      (p.master?'<span class="selo b">master</span>':a.podeMudar?'<button class="bt peq" data-admsai="'+esc(p.id)+'">Remover</button>':'')+'</div></td></tr>').join('')+'</tbody></table>'
+      '<span class="selo adm">Adm</span><span class="selo v">Ativo</span>'+(p.master?'<span class="selo b">master</span>':a.podeMudar?'<button class="bt peq" data-admsai="'+esc(p.id)+'">Remover</button>':'')+'</div></td></tr>').join('')+'</tbody></table>'
      :'<div class="cc">'+(ESTR.erroAdm?esc(ESTR.erroAdm):'Carregando…')+'</div>')+'</div>';
 }
 async function carregaCategorias(){
@@ -1385,6 +1393,9 @@ liga.socat=()=>document.querySelectorAll('[data-irc]').forEach(b=>b.onclick=()=>
    login é dela, não do código. Tirar alguém de uma posição não apaga nada: o vínculo é encerrado
    com data, o histórico fica e a posição volta a ser vaga. */
 const pessoaDe=id=>ESTR.pessoas.find(p=>p.id===id)||null;
+/* as etiquetas de cada pessoa: Ativo (verde), Desativado (vermelho) e Adm (roxo) */
+const flags=p=>!p?'':'<span class="flags">'+(p.admin?'<span class="selo adm">Adm</span>':'')+(p.ativo===false?'<span class="selo r">Desativado</span>':'<span class="selo v">Ativo</span>')+'</span>';
+const flagsEmail=em=>flags(ESTR.pessoas.find(p=>p.email===em));
 const vincAtivos=()=>ESTR.vinculos.filter(v=>!v.fim);
 const porCodigo=(a,b)=>String(a.codigo).localeCompare(String(b.codigo),'pt-BR',{numeric:true});
 const dataCurta=iso=>iso?String(iso).slice(8,10)+'/'+String(iso).slice(5,7)+'/'+String(iso).slice(0,4):'';
@@ -1407,15 +1418,15 @@ function mEstrutura(){
       '<span>'+pos.length+(pos.length===1?' posição':' posições')+(vagas?' · '+vagas+' a confirmar':'')+'</span>'+
       '<div class="acoes"><button class="bt peq" data-enova="'+esc(c.id)+'">Nova posição '+esc(c.prefixo||'')+'</button></div></div>'+
       '<div class="cc"><div class="eresp"><span>Responsável</span><b>'+(resp?esc(resp.nome):'<em>a definir</em>')+'</b>'+
-        (resp&&resp.cargo?'<small>'+esc(resp.cargo)+'</small>':'')+(resp&&resp.admin?'<span class="selo b">administração geral</span>':'')+
+        (resp&&resp.cargo?'<small>'+esc(resp.cargo)+'</small>':'')+flags(resp)+
         '<button class="bt peq" data-eresp="'+esc(c.id)+'">'+(resp?'Trocar':'Definir')+'</button></div>'+
       '<div class="eresp egest"><span>Outros gestores</span>'+((c.gestores||[]).map(pessoaDe).filter(Boolean).map(g=>
-          '<span class="gchip"><b>'+esc(g.nome)+'</b><small>'+esc(g.email||'')+'</small><button class="bt peq" data-egsai="'+esc(c.id)+'|'+esc(g.id)+'">Remover</button></span>').join('')||'<em>nenhum</em>')+
+          '<span class="gchip"><b>'+esc(g.nome)+'</b><small>'+esc(g.email||'')+'</small>'+flags(g)+'<button class="bt peq" data-egsai="'+esc(c.id)+'|'+esc(g.id)+'">Remover</button></span>').join('')||'<em>nenhum</em>')+
         '<button class="bt peq" data-egadd="'+esc(c.id)+'">Adicionar gestor</button></div>'+
       (pos.length?'<table class="tab"><thead><tr><th style="width:90px">Código</th><th>Desenvolvedor</th><th>E-mail de acesso</th><th></th></tr></thead><tbody>'+
         pos.map(v=>{const p=pessoaDe(v.pessoa),outras=p?ativos.filter(x=>x.pessoa===p.id&&x.id!==v.id):[];
           return '<tr><td><b>'+esc(v.codigo)+'</b></td>'+
-            '<td>'+(p?esc(p.nome)+(outras.length?'<small>também em '+esc(outras.map(x=>x.codigo).join(', '))+'</small>':'')+(v.inicio?'<small>desde '+dataCurta(v.inicio)+'</small>':''):'<span class="selo a">a confirmar</span>')+'</td>'+
+            '<td>'+(p?esc(p.nome)+' '+flags(p)+(outras.length?'<small>também em '+esc(outras.map(x=>x.codigo).join(', '))+'</small>':'')+(v.inicio?'<small>desde '+dataCurta(v.inicio)+'</small>':''):'<span class="selo a">a confirmar</span>')+'</td>'+
             '<td>'+(p?esc(p.email):'—')+'</td><td class="num"><div class="ebts">'+
             (p?'<button class="bt peq" data-etroca="'+esc(v.id)+'">Trocar pessoa</button>'+(CATS.length>1?'<button class="bt peq" data-emove="'+esc(v.id)+'">Mover</button>':'')+'<button class="bt peq" data-esai="'+esc(v.id)+'">Tirar da posição</button>'
               :'<button class="bt peq escuro" data-etroca="'+esc(v.id)+'">Preencher</button><button class="bt peq" data-eapaga="'+esc(v.id)+'">Remover vaga</button>')+
@@ -1439,7 +1450,8 @@ function fichaPessoa(titulo,sub,sugestao,ehResp){
   $('folha').innerHTML='<div class="tt"><div><h2>'+esc(titulo)+'</h2><p>'+esc(sub)+'</p></div><button class="bt peq" id="fecha">Fechar</button></div>'+
     '<div class="eform">'+
       '<label class="eop"><input type="radio" name="equem" value="ja"'+(usadas.length?' checked':' disabled')+'> Pessoa já cadastrada</label>'+
-      '<select id="epessoa">'+usadas.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.nome)+' · '+esc(p.email)+'</option>').join('')+'</select>'+
+      '<div class="plista" id="epessoa" role="radiogroup" aria-label="Pessoas cadastradas">'+usadas.map(p=>'<label><input type="radio" name="epes" value="'+esc(p.id)+'"><span class="pn">'+esc(p.nome)+'<small>'+esc(p.email)+'</small></span>'+flags(p)+'</label>').join('')+'</div>'+
+      (!ehResp&&usadas.some(p=>p.ativo===false)?'<p class="edica">Escolher alguém <b>Desativado</b> faz a pessoa voltar a ficar ativa.</p>':'')+
       '<label class="eop"><input type="radio" name="equem" value="nova"'+(usadas.length?'':' checked')+'> Pessoa nova</label>'+
       '<div class="egrade"><label>Nome completo<input id="enome" maxlength="80" autocomplete="off"></label>'+
         (ehResp?'<label>Cargo<input id="ecargo" maxlength="60" autocomplete="off" placeholder="ex.: Gerente de SSD"></label>'+
@@ -1452,11 +1464,11 @@ function fichaPessoa(titulo,sub,sugestao,ehResp){
       '<button class="bt verm" id="eok">Salvar</button></div>';
   $('dlg').classList.add('on');$('fecha').onclick=fechaFicha;
   const radio=()=>(document.querySelector('input[name="equem"]:checked')||{}).value;
-  const pinta=()=>{const n=radio()==='nova';$('epessoa').disabled=n;document.querySelector('.egrade').classList.toggle('off',!n)};
+  const pinta=()=>{const n=radio()==='nova';$('epessoa').classList.toggle('off',n);document.querySelectorAll('input[name="epes"]').forEach(x=>x.disabled=n);document.querySelector('.egrade').classList.toggle('off',!n)};
   document.querySelectorAll('input[name="equem"]').forEach(r=>r.onchange=pinta);pinta();
   if($('elogin'))$('elogin').oninput=()=>{$('eemailv').textContent=($('elogin').value.trim().toLowerCase()||'login')+'@band.com.br'};
   return ()=>{
-    if(radio()==='ja')return {pessoa:$('epessoa').value};
+    if(radio()==='ja'){const x=document.querySelector('input[name="epes"]:checked');if(!x){toast('Escolha uma pessoa da lista');return null}return {pessoa:x.value}}
     const nome=$('enome').value.trim().replace(/\s+/g,' '),senha=$('esenha').value;
     if(nome.length<3){$('enome').focus();toast('Escreva o nome completo');return null}
     const nova={nome};
@@ -2518,7 +2530,7 @@ function mDevs(){
     return '<div class="dev'+(d.ativo?'':' off')+'"><div class="top"><div class="av">'+esc(((d.vinculos||[])[0]||{}).codigo||d.login.toUpperCase())+'</div>'+
       '<div style="flex:1;min-width:0"><input value="'+esc(d.nome)+'" data-nome="'+esc(d.login)+'" aria-label="Nome do desenvolvedor">'+
       '<div style="font-size:12.5px;color:var(--ink2)">'+esc(d.email)+'</div>'+(cods?'<div class="cods">'+cods+'</div>':'')+'</div>'+
-      '<span class="selo '+(d.ativo?'v':'c')+'">'+(d.ativo?'Ativo':'Desativado')+'</span></div>'+
+      '<span class="selo '+(d.ativo?'v':'r')+'">'+(d.ativo?'Ativo':'Desativado')+'</span></div>'+
       '<div class="lin"><span>Conta no Supabase</span><b>'+(d.contaCriada?'criada':'<span style="color:var(--verm)">não criada</span>')+'</b></div>'+
       '<div class="lin"><span>Primeiro acesso</span><b>'+(d.jaEntrou?(d.senhaPropria?'feito, com senha própria':'entrou, falta criar a senha'):'ainda não')+'</b></div>'+
       '<div class="lin"><span>Último acesso</span><b>'+quando(d.ultimoAcesso)+'</b></div>'+
@@ -2566,9 +2578,9 @@ function cartaoGestores(){
   return '<div class="cartao"><div class="tt"><h2>Gestores de '+esc(nomeCat())+' no portal</h2><span>quem entra no portal e vê e mexe em '+esc(nomeCat())+(pode?'':' · só o responsável adiciona ou remove')+'</span>'+
       (pode?'<div class="acoes"><button class="bt peq" id="gsabre">'+(GES.aberto?'Fechar':'Adicionar gestor')+'</button></div>':'')+'</div>'+
     '<div class="gslista">'+
-      (r?'<div class="gsl"><b>'+esc(r.nome)+'</b><small>'+esc(r.email)+(r.cargo?' · '+esc(r.cargo):'')+'</small><span class="selo v">responsável</span></div>':'')+
+      (r?'<div class="gsl"><b>'+esc(r.nome)+'</b><small>'+esc(r.email)+(r.cargo?' · '+esc(r.cargo):'')+'</small>'+flagsEmail(r.email)+'<span class="selo c">responsável</span></div>':'')+
       g.gestores.map(x=>'<div class="gsl"><b>'+esc(x.nome)+'</b><small>'+esc(x.email)+(x.cargo?' · '+esc(x.cargo):'')+(x.entrou?'':' · ainda não entrou')+'</small>'+
-        '<span class="selo c">gestor</span>'+(pode?'<button class="bt peq" data-gssai="'+esc(x.id)+'" data-gsnome="'+esc(x.nome)+'">Remover</button>':'')+'</div>').join('')+
+        flagsEmail(x.email)+'<span class="selo c">gestor</span>'+(pode?'<button class="bt peq" data-gssai="'+esc(x.id)+'" data-gsnome="'+esc(x.nome)+'">Remover</button>':'')+'</div>').join('')+
     '</div>'+
     (GES.aberto&&pode?'<div class="cc" style="border-top:1px solid var(--linha)"><div class="ajustes">'+
       '<label style="flex:1;min-width:200px">Nome completo<input id="gsnome" maxlength="80" autocomplete="off" style="width:100%"></label>'+
@@ -2658,7 +2670,7 @@ liga.devs=()=>{
   document.querySelectorAll('[data-ativo]').forEach(b=>b.onclick=async()=>{
     const d=D.devs.find(x=>x.login===b.dataset.ativo);
     if(d.ativo&&!confirm('Desativar '+d.nome+'? Ele deixa de entrar no app e de receber roteiro e mensagens. As visitas dele continuam guardadas.'))return;
-    try{await rpc('desenvolvedor_salvar',{p_login:d.login,p_ativo:!d.ativo});await carregaDevs();pintaLado();pintaMain();toast(d.nome+(d.ativo?' desativado':' reativado'))}
+    try{await rpc('desenvolvedor_salvar',{p_login:d.login,p_ativo:!d.ativo});ESTR.pessoas.forEach(p=>{if(p.login===d.login)p.ativo=!d.ativo});await carregaDevs();pintaLado();pintaMain();toast(d.nome+(d.ativo?' desativado':' reativado'))}
     catch(e){if(e.semSessao)return sessaoCaiu();toast(e.message)}});
   document.querySelectorAll('[data-senha]').forEach(b=>b.onclick=async()=>{
     const d=D.devs.find(x=>x.login===b.dataset.senha);
