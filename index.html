@@ -674,7 +674,7 @@ textarea.pqou{min-height:58px;margin:-1px 0 9px;border-color:var(--blue)}
    A base vem embutida e funciona sem internet. As respostas ficam no aparelho
    e sobem para a planilha assim que houver sinal.
    =========================================================================== */
-const VERSAO='3.3.0';
+const VERSAO='3.3.1';
 
 /* ---------------- auditoria: erros do app e "estou vivo" ----------------
    Guarda no aparelho os erros que acontecem e manda para o painel de auditoria,
@@ -1115,7 +1115,7 @@ function pintaAmbiente(){try{document.body.classList.toggle('teste',ehTeste());d
    Sair da demonstração apaga tudo o que foi feito nela. */
 const ehDemo=()=>S.amb==='demo';
 const DEMO={};
-DEMO.cats=[{id:'digital',nome:'Digital',cor:'#1E5FC4',codigo:'DEMO',config:{semProspeccao:true,nomePesquisa:'Cliente B2B'}}];
+DEMO.cats=[{id:'ssd',nome:'SSD',cor:'#EA580C',codigo:'DEMO',config:{semProspeccao:true,nomePesquisa:'Clientes SSD'}}];
 /* as perguntas do atendimento B2B, iguais às da missão de Digital de dezembro */
 DEMO.perguntas=[
  {id:'app',t:'O cliente usa o aplicativo B2B?',tipo:'uma',ops:[['usa','Sim, usa o app'],['nao_usa','Tem cadastro, mas não usa'],['sem_cadastro','Não tem cadastro no app']]},
@@ -1158,9 +1158,9 @@ DEMO.missao=function(){
         ['Comercial',[['Rota','R'+(100+n%7)],['Periodicidade','Semanal'],['Dia de visita do vendedor',['Seg','Ter','Qua','Qui','Sex'][n%5]],['Forma Pagamento',n%2?'A Prazo':'À Vista']]],
         ['Equipe de vendas',[['Vendedor',v[0]],['Telefone Vendedor',v[1]],['Supervisão','Sv. Exemplo'],['Supervisor','Supervisor Exemplo'],['Gerência Comercial','Gc. Exemplo']]]]}});
   }
-  return {pesquisa:{id:'DEMO-DIGITAL',versao:'DEMO-DIGITAL.'+hoje,nome:'Digital · Positivação (demonstração)',
-            escopo:'Digital · dados de exemplo',formulario:'DEMO-B2B',perguntas:DEMO.perguntas,clientes},
-          frente:{id:'DEMO-DIGITAL',inicio:hoje,prazo:datas[8],ordem:1}};
+  return {pesquisa:{id:'DEMO-SSD',versao:'DEMO-SSD.'+hoje,nome:'SSD · Positivação (demonstração)',
+            escopo:'SSD · dados de exemplo',formulario:'DEMO-B2B',perguntas:DEMO.perguntas,clientes},
+          frente:{id:'DEMO-SSD',inicio:hoje,prazo:datas[8],ordem:1}};
 };
 /* o que o servidor responderia, função por função */
 DEMO.rpc=function(nome,a){
@@ -1361,7 +1361,7 @@ function pintaLogin(erro){
   telaEntrada(erro,
      '<label for="lemail">E-mail</label>'+
      '<input id="lemail" type="email" inputmode="email" autocomplete="username" '+
-       'placeholder="dc1@band.com.br" value="'+esc(S.email||'')+'">'+
+       'placeholder="dr1@band.com.br" value="'+esc(S.email||'')+'">'+
      campoSenha('lsenha','Senha','Digite a senha','current-password')+
      '<button class="entrar" id="lentrar">Entrar</button>'+
      '<div class="aj">Esqueceu a senha? <b id="lajuda">Fale com o coordenador</b></div>'+

@@ -574,7 +574,7 @@ body.teste .cab{top:0}
    o que protege os dados é o login do coordenador e as regras do banco.
    Tudo o que este painel guarda no navegador usa chaves com o prefixo rtm_painel_.
    ============================================================================ */
-const VERSAO='2.5.0';
+const VERSAO='2.6.0';
 const SUPA={url:'https://xsdxhyibiopwvdxmcwof.supabase.co',chave:'sb_publishable_wJcFDCJyJZq47Kazk9SEcQ_ZfdokONf'};
 const K_SESSAO='rtm_painel_sessao',K_EMAIL='rtm_painel_email';
 /* Portal de teste: o mesmo painel aberto com "?teste" no endereço. Lê e grava na pasta "rtm_teste"
@@ -683,10 +683,10 @@ function telaEntrada(erro){
   $('entrada').innerHTML=
    '<div class="lado"><div class="lg">PD</div>'+
      '<div><h1>Cada PDV atendido é um <span>cliente que cresce</span>.</h1>'+
-     '<p>O desenvolvimento dos PDVs de cada categoria num lugar só: a base do mês, a rota da equipe, '+
-     'os atendimentos e os resultados de Digital, SSD, STILL, Novos Negócios e Cerveja.</p></div>'+
+     '<p>O desenvolvimento dos PDVs de SSD num lugar só: a base do mês, a rota da equipe, '+
+     'os atendimentos e os resultados.</p></div>'+
      '<small>Portal de Desenvolvedores · versão '+VERSAO+'</small></div>'+
-   '<div class="form"><h2>'+(TESTE?'Entrar no portal de teste':'Entrar no portal')+'</h2><p class="sub">Use a conta de administrador ou de responsável pela categoria.'+
+   '<div class="form"><h2>'+(TESTE?'Entrar no portal de teste':'Entrar no portal')+'</h2><p class="sub">Use a conta de administrador ou de gestor.'+
      (TESTE?' É a mesma do portal de produção.':'')+'</p>'+
      (erro?'<div class="erro">'+esc(erro)+'</div>':'')+
      '<label for="em">E-mail</label><input id="em" type="email" autocomplete="username" value="'+esc(EMAIL_DIGITADO||localStorage.getItem(K_EMAIL)||'')+'">'+
@@ -1202,7 +1202,7 @@ function mPlanejar(){
     h+='<div class="cartao"><div class="tt"><h2>3. Publicar para o app</h2><span>vira a frente principal de '+esc(nomeCat())+' no app de cada desenvolvedor</span></div><div class="cc"><div class="ajustes">'+
       '<label style="flex:1;min-width:260px">Nome da missão<input id="pnome" maxlength="120" style="width:100%" value="'+esc(PLA.nome)+'"></label>'+
       '<label style="min-width:260px">Perguntas do atendimento<select id="pform">'+forms.map(f=>'<option value="'+esc(f.id)+'"'+(f.id===PLA.form?' selected':'')+'>'+esc(f.nome)+'</option>').join('')+
-        '<option value="_b2b"'+(PLA.form==='_b2b'?' selected':'')+'>Modelo de atendimento B2B (o mesmo de Digital)</option></select></label>'+
+        '<option value="_b2b"'+(PLA.form==='_b2b'?' selected':'')+'>Modelo de atendimento B2B</option></select></label>'+
       '<label>Prazo<input type="date" id="pprazo" value="'+esc(PLA.prazo)+'"></label></div>'+
       '<p class="sub2">No app, a "rota" de cada cliente é o dia da visita e o número antes do bairro é a ordem. Cada cliente leva a ficha completa da base e o WhatsApp do vendedor.</p>'+
       '<button class="bt verm" id="ppub"'+(PLA.publicando?' disabled':'')+'>'+(PLA.publicando?'Publicando…':'Publicar a rota')+'</button></div></div>';
@@ -1306,6 +1306,10 @@ const CAT_FUNCS=new Set(['desenvolvedores_lista','desenvolvedor_criar','visitas_
   'mensagens_painel','mensagem_gravar','pesquisas','pesquisa_dados','pesquisa_publicar','pesquisa_respostas_do_dia',
   'frentes','frentes_salvar','formularios','formulario_salvar','bases','base_salvar','base_linhas','aovivo_posicoes','aovivo_plano','gestores','gestor_salvar','alertas','alerta_tratar','monitor_salvar']);
 let CATS=[],CAT=null;
+/* As categorias que este portal mostra. As outras continuam no banco, só não aparecem.
+   Para voltar a mostrar uma, acrescente o código dela: 'digital', 'ssd', 'still', 'nn', 'cerveja'.
+   Com uma categoria só, o seletor do topo e a Visão geral somem. */
+const SO_CATS=['ssd'];
 const ESTR={cats:[],pessoas:[],vinculos:[],erro:'',admins:null};
 /* o banco responde papel "coordenador" (o portal antigo continua entrando) e o perfil: admin ou responsavel */
 const perfilEU=()=>!EU?'':(EU.perfil||(EU.papel==='coordenador'||EU.papel==='admin'?'admin':EU.papel));
@@ -1318,7 +1322,7 @@ const catCfg=()=>((catAtual()||{}).config)||{};
 const nomeCat=()=>CAT==='todas'?'todas as categorias':((catAtual()||{}).nome||'');
 function comCat(nome,args){if(!CAT||!CAT_FUNCS.has(nome))return args;return Object.assign({},args||{},{p_categoria:CAT})}
 function guardaEstrutura(j){
-  ESTR.cats=j.categorias||[];ESTR.pessoas=j.pessoas||[];ESTR.vinculos=j.vinculos||[];ESTR.erro='';
+  ESTR.cats=(j.categorias||[]).filter(c=>SO_CATS.indexOf(c.id)>=0);ESTR.pessoas=j.pessoas||[];ESTR.vinculos=(j.vinculos||[]).filter(v=>SO_CATS.indexOf(v.categoria)>=0);ESTR.erro='';
   CATS=ESTR.cats.slice().sort((a,b)=>(a.ordem||0)-(b.ordem||0));
 }
 /* administradores (r14): só o master adiciona e remove */
@@ -1330,7 +1334,7 @@ async function carregaAdmins(){
 function cartaoAdmins(){
   const a=ESTR.admins;
   return '<div class="cartao estr" style="--c:#18181B"><div class="tt"><i class="bola"></i><h2>Administradores</h2>'+
-    '<span>veem e mexem em todas as categorias; só o master adiciona ou remove</span>'+
+    '<span>veem e mexem em tudo no portal; só o master adiciona ou remove</span>'+
     (a&&a.podeMudar?'<div class="acoes"><button class="bt peq verm" id="admadd">Adicionar administrador</button></div>':'')+'</div>'+
     (a?'<table class="tab"><thead><tr><th>Nome</th><th>E-mail de acesso</th><th></th></tr></thead><tbody>'+a.admins.map(p=>
       '<tr><td><b>'+esc(p.nome)+'</b>'+(p.cargo?'<small>'+esc(p.cargo)+'</small>':'')+'</td><td>'+esc(p.email)+(p.entrou?'':'<small>ainda não entrou</small>')+'</td><td class="num"><div class="ebts">'+
@@ -1341,9 +1345,11 @@ async function carregaCategorias(){
   guardaEstrutura(await rpc('estrutura'));
   let qs=null;try{qs=new URLSearchParams(location.search).get('cat')}catch(e){}
   let g=null;try{g=localStorage.getItem(K_CAT)}catch(e){}
-  const pode=id=>id==='todas'?ehAdmin():catsMinhas().some(c=>c.id===id);
+  const pode=id=>id==='todas'?ehAdmin()&&CATS.length>1:catsMinhas().some(c=>c.id===id);
   CAT=[qs,g].find(x=>x&&pode(x))||(catsMinhas()[0]||{}).id||null;
   try{if(CAT)localStorage.setItem(K_CAT,CAT)}catch(e){}
+  /* endereço antigo com ?cat= de uma categoria que não aparece mais: limpa, para o mapa não ler a errada */
+  if(qs&&qs!==CAT)try{const u=new URL(location.href);u.searchParams.delete('cat');history.replaceState(null,'',u.toString())}catch(e){}
 }
 function trocaCat(id){
   if(id===CAT)return;
@@ -1356,9 +1362,9 @@ function pintaCatbar(){
   const quem='<button id="avsino" class="avsino" style="display:none" onclick="ir(\'aovivo\')"></button><span class="dir" style="margin-left:12px">'+esc((EU&&EU.nome)||'')+' · '+(ehAdmin()?'Administração geral':'Responsável')+'</span>';
   if(!minhas.length){el.innerHTML='<span class="rot">'+(ESTR.erro?'Não consegui ler as categorias: '+esc(ESTR.erro):'Nenhuma categoria liberada para esta conta.')+'</span>'+quem;return}
   /* responsável por uma categoria só: o seletor vira um selo fixo */
-  if(minhas.length===1&&!ehAdmin()){const c=minhas[0];el.innerHTML='<span class="rot">Categoria</span><span class="fixa"'+cor(c)+'><i></i>'+esc(c.nome)+'</span>'+quem;return}
+  if(minhas.length===1&&(!ehAdmin()||CATS.length===1)){const c=minhas[0];el.innerHTML='<span class="rot">Categoria</span><span class="fixa"'+cor(c)+'><i></i>'+esc(c.nome)+'</span>'+quem;return}
   el.innerHTML='<span class="rot">Categoria</span>'+
-    (ehAdmin()?'<button data-cat="todas" aria-pressed="'+(CAT==='todas')+'" style="--c:var(--ink)" title="As 5 categorias somadas, só para consultar">Visão geral</button>':'')+
+    (ehAdmin()?'<button data-cat="todas" aria-pressed="'+(CAT==='todas')+'" style="--c:var(--ink)" title="As categorias somadas, só para consultar">Visão geral</button>':'')+
     minhas.map(c=>'<button data-cat="'+esc(c.id)+'" aria-pressed="'+(CAT===c.id)+'"'+cor(c)+'><i></i>'+esc(c.nome)+'</button>').join('')+quem;
   el.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>trocaCat(b.dataset.cat));
 }
@@ -1368,7 +1374,7 @@ function mSoCategoria(){
   const t={frentes:'Missões',formularios:'Formulários',planejar:'Planejar campo'}[MOD];
   return cab(t,'Visão geral')+'<div class="corpo"><div class="cartao"><div class="cc" style="padding:28px">'+
     '<p style="margin:0 0 8px;font-size:16px;font-weight:600">Escolha uma categoria para ver '+SO_CATEGORIA[MOD]+'.</p>'+
-    '<p style="margin:0 0 16px;color:var(--ink2);line-height:1.6;max-width:70ch">Cada categoria tem '+SO_CATEGORIA[MOD]+' da própria equipe. A Visão geral soma as 5 categorias só nas telas de consulta.</p>'+
+    '<p style="margin:0 0 16px;color:var(--ink2);line-height:1.6;max-width:70ch">Cada categoria tem '+SO_CATEGORIA[MOD]+' da própria equipe. A Visão geral soma as categorias só nas telas de consulta.</p>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap">'+CATS.map(c=>'<button class="bt" data-irc="'+esc(c.id)+'">'+esc(c.nome)+'</button>').join('')+'</div></div></div></div>';
 }
 liga.socat=()=>document.querySelectorAll('[data-irc]').forEach(b=>b.onclick=()=>trocaCat(b.dataset.irc));
@@ -1411,7 +1417,7 @@ function mEstrutura(){
           return '<tr><td><b>'+esc(v.codigo)+'</b></td>'+
             '<td>'+(p?esc(p.nome)+(outras.length?'<small>também em '+esc(outras.map(x=>x.codigo).join(', '))+'</small>':'')+(v.inicio?'<small>desde '+dataCurta(v.inicio)+'</small>':''):'<span class="selo a">a confirmar</span>')+'</td>'+
             '<td>'+(p?esc(p.email):'—')+'</td><td class="num"><div class="ebts">'+
-            (p?'<button class="bt peq" data-etroca="'+esc(v.id)+'">Trocar pessoa</button><button class="bt peq" data-emove="'+esc(v.id)+'">Mover</button><button class="bt peq" data-esai="'+esc(v.id)+'">Tirar da posição</button>'
+            (p?'<button class="bt peq" data-etroca="'+esc(v.id)+'">Trocar pessoa</button>'+(CATS.length>1?'<button class="bt peq" data-emove="'+esc(v.id)+'">Mover</button>':'')+'<button class="bt peq" data-esai="'+esc(v.id)+'">Tirar da posição</button>'
               :'<button class="bt peq escuro" data-etroca="'+esc(v.id)+'">Preencher</button><button class="bt peq" data-eapaga="'+esc(v.id)+'">Remover vaga</button>')+
             '</div></td></tr>'}).join('')+'</tbody></table>'
         :'<div class="vazio" style="padding:18px">Nenhuma posição. Use "Nova posição".</div>')+
@@ -1422,8 +1428,8 @@ function mEstrutura(){
     '<table class="tab"><thead><tr><th>Quando</th><th>Código</th><th>Pessoa</th><th>Período</th></tr></thead><tbody>'+
     saidas.map(v=>{const p=pessoaDe(v.pessoa);return '<tr><td>'+dataCurta(v.fim)+'</td><td>'+esc(v.codigo)+'</td><td>'+esc(p?p.nome:'—')+'</td><td>'+dataCurta(v.inicio)+' a '+dataCurta(v.fim)+'</td></tr>'}).join('')+
     '</tbody></table></div>':'';
-  return cab('Estrutura organizacional','As 5 categorias, os responsáveis, os outros gestores e as posições de cada equipe')+'<div class="corpo">'+
-    '<div class="info">Cada posição tem um código (DIG1, DR1…). O login é da <b>pessoa</b>, não do código: quem trabalha em duas categorias entra com um login só. '+
+  return cab('Estrutura organizacional','O responsável, os outros gestores e as posições da equipe')+'<div class="corpo">'+
+    '<div class="info">Cada posição tem um código (DR1, DR2…). O login é da <b>pessoa</b>, não do código. '+
       'Tirar alguém de uma posição não apaga as visitas dele: o período fica em Movimentações e a posição volta a ser vaga.</div>'+
     cartaoAdmins()+cartoes+hist+'</div>';
 }
@@ -1484,10 +1490,10 @@ async function estrComPessoa(acao,pega,msg){
 liga.estrutura=()=>{
   if(ehAdmin()&&!ESTR.admins&&!ESTR.erroAdm)carregaAdmins().then(()=>{if(document.getElementById('main'))pintaMain()});
   if($('admadd'))$('admadd').onclick=()=>{
-    const pega=fichaPessoa('Adicionar administrador','Vê e mexe em todas as categorias. Só você, o master, pode adicionar ou remover.','',true);
+    const pega=fichaPessoa('Adicionar administrador','Vê e mexe em tudo no portal. Só você, o master, pode adicionar ou remover.','',true);
     $('eok').onclick=()=>estrComPessoa({tipo:'admin'},pega,'Administrador adicionado')};
   document.querySelectorAll('[data-admsai]').forEach(b=>b.onclick=()=>{const p=ESTR.admins.admins.find(x=>x.id===b.dataset.admsai);if(!p)return;
-    if(confirm('Remover '+p.nome+' da administração?\n\nEle deixa de ver todas as categorias. Nada do que ele fez é apagado.'))
+    if(confirm('Remover '+p.nome+' da administração?\n\nEle deixa de entrar no portal como administrador. Nada do que ele fez é apagado.'))
       estrSalva({tipo:'admin_sai',pessoa:p.id},p.nome+' não é mais administrador')});
   const m=$('main'),vinc=id=>ESTR.vinculos.find(v=>v.id===id),cat=id=>CATS.find(c=>c.id===id)||{};
   m.querySelectorAll('[data-enova]').forEach(b=>b.onclick=()=>{const c=cat(b.dataset.enova);
@@ -2531,7 +2537,7 @@ function mDevs(){
     let n=0;ESTR.vinculos.filter(v=>v.categoria===CAT).forEach(v=>{const m=new RegExp('^'+catAtual().prefixo+'(\\d+)$','i').exec(v.codigo);if(m)n=Math.max(n,+m[1])});
     prox=vaga?String(vaga.codigo).toLowerCase():pre+(n+1)}
   const naGeral=CAT==='todas';
-  return cab('Equipe',naGeral?'Todos os desenvolvedores das 5 categorias':'Quem usa o app em '+esc(nomeCat())+': o nome que aparece no roteiro e o acesso de cada um')+
+  return cab('Equipe',naGeral?'Todos os desenvolvedores':'Quem usa o app em '+esc(nomeCat())+': o nome que aparece no roteiro e o acesso de cada um')+
     '<div class="corpo"><div class="info">Para mudar o nome, clique nele, digite e saia do campo. '+
     '"Voltar senha para a padrão" é para quem esqueceu a senha: no próximo acesso ele cria uma nova.</div>'+
     (naGeral?'':'<div class="cartao"><div class="tt"><h2>'+(TESTE?'Novo usuário de teste':'Novo desenvolvedor em '+esc(nomeCat()))+'</h2><span>cria o cadastro e a conta de acesso ao app'+
